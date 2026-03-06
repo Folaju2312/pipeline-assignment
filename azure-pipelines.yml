@@ -1,0 +1,45 @@
+trigger:
+- main
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+
+# Copy ARM template
+- task: CopyFiles@2
+  inputs:
+    SourceFolder: 'arm'
+    Contents: '**'
+    TargetFolder: '$(Build.ArtifactStagingDirectory)/arm'
+
+# Copy app code
+- task: CopyFiles@2
+  inputs:
+    SourceFolder: 'app'
+    Contents: '**'
+    TargetFolder: '$(Build.ArtifactStagingDirectory)/app'
+
+# Publish artifact
+- task: PublishBuildArtifacts@1
+  inputs:
+    pathToPublish: '$(Build.ArtifactStagingDirectory)'
+    artifactName: 'drop'
+
+# Deploy ARM template
+- task: AzureResourceManagerTemplateDeployment@3
+  inputs:
+    deploymentScope: 'Resource Group'
+    azureResourceManagerConnection: 'AzureServiceConnection'
+    action: 'Create Or Update Resource Group'
+    resourceGroupName: 'pipeline-rg'
+    location: 'East US'
+    templateLocation: 'Linked artifact'
+    csmFile: '$(Build.ArtifactStagingDirectory)/arm/template.json'
+
+# Deploy code to App Service
+- task: AzureWebApp@1
+  inputs:
+    azureSubscription: 'AzureServiceConnection'
+    appName: 'pipelineWebApp123'
+    package: '$(Build.ArtifactStagingDirectory)/app'
